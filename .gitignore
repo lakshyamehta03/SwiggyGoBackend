@@ -1,0 +1,24 @@
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Node.js
+node_modules/
+package.json
+package-lock.json
+
+# Documentation
+/docs/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS Files
+.DS_Store
+Thumbs.db
+
+# Ensure config/env.js is included (even if some patterns might match it)
+!src/config/env.js
