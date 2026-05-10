@@ -65,6 +65,7 @@ class AuthService {
 
       const tokens = response.data;
       console.log("[AuthService] Tokens received from Swiggy");
+      console.log("[DEBUG] Real Swiggy Access Token for Testing:", tokens.access_token);
       
       // 2. Identify user (Mock ID for now)
       const userId = `swiggy_${uuidv4().split('-')[0]}`; 
@@ -72,6 +73,7 @@ class AuthService {
       // 3. Store Swiggy tokens securely
       await store.setToken(userId, {
         accessToken: tokens.access_token,
+        tokenType: tokens.token_type, // Storing 'Bearer' or other types per contract
         refreshToken: tokens.refresh_token, // Added refresh token support
         expiresAt: Date.now() + (tokens.expires_in * 1000),
         scope: tokens.scope

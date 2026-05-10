@@ -5,7 +5,6 @@
 
 # Node.js
 node_modules/
-package.json
 package-lock.json
 
 # Documentation
@@ -22,3 +21,5 @@ Thumbs.db
 
 # Ensure config/env.js is included (even if some patterns might match it)
 !src/config/env.js
+
+scratch/
