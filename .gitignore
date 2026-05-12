@@ -9,6 +9,8 @@ package-lock.json
 
 # Documentation
 /docs/
+.agent/
+scripts/
 
 # Logs
 npm-debug.log*
@@ -23,3 +25,4 @@ Thumbs.db
 !src/config/env.js
 
 scratch/
+plan/

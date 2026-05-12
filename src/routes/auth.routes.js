@@ -1,5 +1,5 @@
 import express from 'express';
-import { authService } from '../services/auth.service.js';
+import { authService } from '../services/auth/auth.service.js';
 
 const router = express.Router();
 

@@ -10,7 +10,8 @@ export const config = {
     clientId: process.env.SWIGGY_CLIENT_ID,
     redirectUri: process.env.SWIGGY_REDIRECT_URI,
     scopes: process.env.SWIGGY_SCOPES || 'mcp:tools mcp:resources mcp:prompts',
-    authBaseUrl: 'https://mcp.swiggy.com/auth'
+    authBaseUrl: 'https://mcp.swiggy.com/auth',
+    mcpApiRoot: 'https://mcp.swiggy.com'
   }
 };
 
