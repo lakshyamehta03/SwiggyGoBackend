@@ -47,10 +47,9 @@ export class IStorageProvider {
   }
 
   /**
-   * Find a value in a namespace based on a predicate.
-   * Note: For Redis/DB, this would be implemented differently for performance.
+   * Find a session by its CSRF state token.
    */
-  async find(namespace, predicate) {
-    throw new Error('find() not implemented');
+  async findSessionByState(state) {
+    throw new Error('findSessionByState() not implemented');
   }
 }

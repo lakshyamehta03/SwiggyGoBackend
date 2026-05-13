@@ -54,18 +54,11 @@ export class MemoryProvider extends IStorageProvider {
     ns.delete(key);
   }
 
-  async find(namespace, predicate) {
-    const ns = this._getNamespace(namespace);
-    for (const [key, item] of ns.entries()) {
-      // Skip expired items
-      if (item.expiresAt && Date.now() > item.expiresAt) {
-        ns.delete(key);
-        continue;
-      }
-      
-      if (predicate(item.value)) {
-        return { key, ...item.value };
-      }
+  async findSessionByState(state) {
+    const ns = this._getNamespace('sessions');
+    for (const [, item] of ns.entries()) {
+      if (item.expiresAt && Date.now() > item.expiresAt) continue;
+      if (item.value?.state === state) return item.value;
     }
     return null;
   }

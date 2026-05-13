@@ -1,16 +1,8 @@
 import { mcpClient } from '../../lib/mcp.client.js';
 
 class InstamartService {
-  /**
-   * Get all saved delivery addresses for the user.
-   */
   async getAddresses(swiggyToken) {
-    const response = await mcpClient.callTool(
-      'im',
-      'get_addresses',
-      {},
-      swiggyToken
-    );
+    const response = await mcpClient.callTool('im', 'get_addresses', {}, swiggyToken);
 
     if (!response.success) {
       throw new Error(response.error?.message || 'Failed to fetch addresses');
@@ -27,22 +19,15 @@ class InstamartService {
     };
   }
 
-  /**
-   * Search for products in Instamart.
-   */
   async searchProducts(query, addressId, swiggyToken) {
     const response = await mcpClient.callTool(
-      'im',
-      'search_products',
-      { query, addressId },
-      swiggyToken
+      'im', 'search_products', { query, addressId }, swiggyToken
     );
 
     if (!response.success) {
       throw new Error(response.error?.message || 'Failed to search products');
     }
 
-    // Transform to clean DTO
     return {
       products: response.data.products.map(p => ({
         id: p.productId,
@@ -61,41 +46,20 @@ class InstamartService {
     };
   }
 
-  /**
-   * Get current cart details.
-   * If addressId is provided, we sync the cart to that address first.
-   */
   async getCart(swiggyToken, addressId = null) {
-    const response = await mcpClient.callTool(
-      'im',
-      'get_cart',
-      {},
-      swiggyToken
-    );
+    const response = await mcpClient.callTool('im', 'get_cart', {}, swiggyToken);
 
     if (!response.success) {
       throw new Error(response.error?.message || 'Failed to fetch cart');
     }
 
-    // If no addressId provided, or it already matches, return as is
-    if (!addressId || (response.data.selectedAddressDetails?.id === addressId)) {
+    if (!addressId || response.data.selectedAddressDetails?.id === addressId) {
       return this._formatCartResponse(response);
     }
 
-    // If address changed, we need to call update_cart to sync the session
-    const items = response.data.items?.map(item => ({
-      spinId: item.spinId,
-      quantity: item.quantity
-    })) || [];
-
+    const items = this._extractItems(response);
     const updateResponse = await mcpClient.callTool(
-      'im',
-      'update_cart',
-      {
-        selectedAddressId: addressId,
-        items: items
-      },
-      swiggyToken
+      'im', 'update_cart', { selectedAddressId: addressId, items }, swiggyToken
     );
 
     if (!updateResponse.success) {
@@ -105,28 +69,9 @@ class InstamartService {
     return this._formatCartResponse(updateResponse);
   }
 
-  /**
-   * Append an item to the cart.
-   * Since update_cart replaces the entire cart, we must fetch first.
-   */
   async addItemToCart(spinId, quantity, addressId, swiggyToken) {
-    // 1. Get current cart
-    const currentCartResponse = await mcpClient.callTool(
-      'im',
-      'get_cart',
-      {},
-      swiggyToken
-    );
+    const items = await this._fetchCartItems(swiggyToken);
 
-    let items = [];
-    if (currentCartResponse.success && currentCartResponse.data.items) {
-      items = currentCartResponse.data.items.map(item => ({
-        spinId: item.spinId,
-        quantity: item.quantity
-      }));
-    }
-
-    // 2. Append or update new item
     const existingIndex = items.findIndex(i => i.spinId === spinId);
     if (existingIndex > -1) {
       items[existingIndex].quantity += quantity;
@@ -134,15 +79,8 @@ class InstamartService {
       items.push({ spinId, quantity });
     }
 
-    // 3. Update cart
     const updateResponse = await mcpClient.callTool(
-      'im',
-      'update_cart',
-      {
-        selectedAddressId: addressId,
-        items: items
-      },
-      swiggyToken
+      'im', 'update_cart', { selectedAddressId: addressId, items }, swiggyToken
     );
 
     if (!updateResponse.success) {
@@ -152,23 +90,13 @@ class InstamartService {
     return this._formatCartResponse(updateResponse);
   }
 
-  /**
-   * Update the entire cart.
-   * If items is empty, calls clear_cart.
-   */
   async updateCart(items, addressId, swiggyToken) {
     if (items.length === 0) {
       return this.clearCart(swiggyToken);
     }
 
     const response = await mcpClient.callTool(
-      'im',
-      'update_cart',
-      {
-        selectedAddressId: addressId,
-        items: items
-      },
-      swiggyToken
+      'im', 'update_cart', { selectedAddressId: addressId, items }, swiggyToken
     );
 
     if (!response.success) {
@@ -178,23 +106,13 @@ class InstamartService {
     return this._formatCartResponse(response);
   }
 
-  /**
-   * Clear the cart using the clear_cart tool.
-   */
   async clearCart(swiggyToken) {
-    const response = await mcpClient.callTool(
-      'im',
-      'clear_cart',
-      {},
-      swiggyToken
-    );
+    const response = await mcpClient.callTool('im', 'clear_cart', {}, swiggyToken);
 
     if (!response.success) {
       throw new Error(response.error?.message || 'Failed to clear cart');
     }
 
-    // Swiggy's clear_cart returns success:true but might have empty data.
-    // We return a default empty cart structure if data is missing.
     return {
       total: 0,
       items: [],
@@ -205,9 +123,19 @@ class InstamartService {
     };
   }
 
-  /**
-   * Helper to format cart responses consistently.
-   */
+  async _fetchCartItems(swiggyToken) {
+    const response = await mcpClient.callTool('im', 'get_cart', {}, swiggyToken);
+    if (!response.success || !response.data.items) return [];
+    return this._extractItems(response);
+  }
+
+  _extractItems(response) {
+    return (response.data.items || []).map(item => ({
+      spinId: item.spinId,
+      quantity: item.quantity
+    }));
+  }
+
   _formatCartResponse(response) {
     const data = response.data;
     return {

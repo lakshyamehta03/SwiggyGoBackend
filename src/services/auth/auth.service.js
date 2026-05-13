@@ -1,25 +1,18 @@
 import { v4 as uuidv4 } from 'uuid';
 import { config } from '../../config/env.js';
-import { pkceService } from './pkce.service.js';
+import { generatePKCE } from '../../lib/pkce.js';
 import { jwtService } from './jwt.service.js';
 import { swiggyTokenService } from './swiggy-token.service.js';
 import { sessionService } from './session.service.js';
+import { storage } from '../../storage/index.js';
 
 class AuthService {
-  /**
-   * Starts the OAuth flow.
-   * @returns {Promise<object>} - authorizeUrl and sessionId.
-   */
   async startFlow() {
-    const { codeVerifier, codeChallenge } = pkceService.generatePair();
+    const { codeVerifier, codeChallenge } = generatePKCE();
     const state = uuidv4();
     const sessionId = uuidv4();
 
-    await sessionService.createSession(sessionId, {
-      sessionId,
-      codeVerifier,
-      state
-    });
+    await sessionService.createSession(sessionId, { sessionId, codeVerifier, state });
 
     const params = new URLSearchParams({
       response_type: 'code',
@@ -37,34 +30,23 @@ class AuthService {
     };
   }
 
-  /**
-   * Handles the OAuth callback.
-   * @param {string} code - Auth code from Swiggy.
-   * @param {string} state - CSRF state.
-   */
   async handleCallback(code, state) {
-    const session = await sessionService.findSessionByState(state);
-    if (!session) {
-      throw new Error('Invalid state or session expired');
-    }
+    const session = await storage.findSessionByState(state);
+    if (!session) throw new Error('Invalid state or session expired');
 
     try {
-      // 1. Exchange code for Swiggy tokens & extract deterministic userId
       const { accessToken, userId, expiresIn } = await swiggyTokenService.exchangeCode(
-        code, 
+        code,
         session.codeVerifier
       );
 
-      // 2. Store Swiggy tokens
-      await sessionService.saveUserTokens(userId, {
+      await storage.setToken(userId, {
         accessToken,
         expiresAt: Date.now() + (expiresIn * 1000)
       });
 
-      // 3. Create Backend Session Token (JWT)
       const backendToken = await jwtService.sign(userId);
 
-      // 4. Update session status
       await sessionService.updateSession(session.sessionId, {
         status: 'AUTHENTICATED',
         userId,
@@ -74,7 +56,7 @@ class AuthService {
       return { userId, backendToken };
     } catch (error) {
       console.error('[AuthService] Callback handling failed:', error.message);
-      
+
       await sessionService.updateSession(session.sessionId, {
         status: 'FAILED',
         error: error.message
@@ -85,18 +67,21 @@ class AuthService {
   }
 
   /**
-   * Proxies for legacy compatibility or internal use
+   * Verifies a backend JWT and resolves the associated Swiggy token.
+   * Returns { user } on success, or { user: null, code } on auth failure.
    */
-  async verifyJWT(token) {
-    return jwtService.verify(token);
-  }
+  async authenticateRequest(token) {
+    const payload = await jwtService.verify(token);
+    if (!payload?.userId) return { user: null, code: 'INVALID_TOKEN' };
 
-  async createJWT(userId) {
-    return jwtService.sign(userId);
+    const tokenData = await storage.getToken(payload.userId);
+    if (!tokenData?.accessToken) return { user: null, code: 'SWIGGY_AUTH_REQUIRED' };
+
+    return { user: { id: payload.userId, swiggyToken: tokenData.accessToken } };
   }
 
   async getStatus(sessionId) {
-    return sessionService.getSession(sessionId);
+    return storage.getSession(sessionId);
   }
 }
 

@@ -39,7 +39,7 @@ class StorageFactory {
   }
 
   async findSessionByState(state) {
-    return this.provider.find('sessions', (s) => s.state === state);
+    return this.provider.findSessionByState(state);
   }
 
   async deleteSession(sessionId) {

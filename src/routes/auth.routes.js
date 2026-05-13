@@ -1,5 +1,6 @@
 import express from 'express';
 import { authService } from '../services/auth/auth.service.js';
+import { jwtService } from '../services/auth/jwt.service.js';
 
 const router = express.Router();
 
@@ -75,7 +76,7 @@ router.get('/me', async (req, res) => {
   }
 
   const token = authHeader.split(' ')[1];
-  const payload = await authService.verifyJWT(token);
+  const payload = await jwtService.verify(token);
 
   if (!payload) {
     return res.status(401).json({ error: 'Invalid or expired session' });
